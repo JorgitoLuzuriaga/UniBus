@@ -1,0 +1,135 @@
+### **1.1. Título**
+
+**UniBus – Sistema de gestión, reservación y monitoreo vehicular de la Universidad Nacional de Loja.**
+
+Plataforma web adaptable a dispositivos móviles, integrada con tecnologías IoT para la gestión operativa, reservación y monitoreo de vehículos institucionales.
+
+### **1.2. Objetivo general**
+
+Desarrollar un sistema de software integrado con tecnologías IoT que facilite la gestión de vehículos y conductores, la reservación de unidades, la coordinación de los participantes y el monitoreo de la disponibilidad vehicular, contribuyendo a mejorar la organización y el control operativo del transporte institucional de la Universidad Nacional de Loja.
+
+## **2\. Descripción y alcance del proyecto**
+
+### **A. Justificación**
+
+La gestión del transporte institucional requiere disponer de información actualizada sobre las unidades vehiculares, los conductores asignados, las reservaciones, la disponibilidad de los vehículos y la participación de los usuarios en las actividades universitarias que requieren el servicio de transporte.
+
+Ante esta necesidad, se propone el desarrollo de UniBus como una solución tecnológica que permita centralizar la información, facilitar las actividades del personal responsable del transporte y reducir la dependencia de procedimientos manuales.
+
+El sistema facilitará la coordinación entre los actores involucrados en las reservaciones, permitiendo conocer anticipadamente la cantidad de participantes en las actividades académicas y administrativas de la institución, así como disponer de información que contribuya a la planificación del uso de los recursos vehiculares.
+
+La incorporación de tecnologías del Internet de las Cosas (IoT) permitirá automatizar el registro de entradas y salidas de los vehículos institucionales, complementando los procesos de gestión y reservación mediante información actualizada sobre los movimientos vehiculares.
+
+De esta manera, el proyecto busca contribuir a la transformación digital de los procesos institucionales, mejorar el aprovechamiento de los recursos vehiculares y facilitar la toma de decisiones operativas, sin sustituir los procedimientos administrativos establecidos por la universidad.
+
+### **B. Descripción del proyecto**
+
+UniBus es una plataforma web adaptable a dispositivos móviles, orientada a la gestión operativa, reservación y monitoreo de los vehículos institucionales de la Universidad Nacional de Loja.
+
+El sistema estará constituido por tres componentes principales:
+
+- **Gestión:** permitirá administrar la información de los vehículos, conductores y sus respectivas asignaciones, así como actualizar su disponibilidad operativa.
+- **Reservación:** permitirá consultar la disponibilidad de los vehículos, gestionar las solicitudes de transporte del personal institucional autorizado, coordinar la participación de los pasajeros cuando corresponda y consultar el estado de las solicitudes.
+- **Monitoreo:** mediante tecnologías IoT, permitirá identificar los vehículos que ingresan y salen de las instalaciones universitarias, registrar sus horarios y determinar el tiempo de permanencia fuera de la institución.
+
+Estos componentes estarán integrados en una plataforma centralizada que facilitará el acceso a la información según los roles, responsabilidades y mecanismos de acceso establecidos para cada actor.
+
+### **C. Alcance del proyecto**
+
+El proyecto UniBus comprende el desarrollo de un sistema informático orientado a la gestión de reservaciones y al monitoreo de la disponibilidad del transporte institucional de la Universidad Nacional de Loja, con la finalidad de facilitar la organización, planificación y control del uso de los vehículos institucionales.
+
+El sistema centralizará la información relacionada con los usuarios, los vehículos, las reservaciones y la participación en las actividades institucionales, facilitando la coordinación entre los actores involucrados en el servicio de transporte institucional.
+
+La gestión de reservaciones estará dirigida al personal institucional autorizado y contemplará diferentes modalidades según las características de las actividades que requieran el servicio de transporte. El solicitante podrá registrar directamente la cantidad de pasajeros o gestionar la confirmación de participación mediante invitaciones. El registro y la cancelación ordinaria de solicitudes y reservaciones deberán realizarse con un mínimo de siete días de anticipación respecto al inicio del viaje.
+
+Cuando se requiera la confirmación de participación, los integrantes de la comunidad universitaria podrán confirmar o rechazar su participación mediante un mecanismo de acceso simplificado y verificación del correo institucional, sin requerir la creación de una cuenta de usuario permanente. El enlace se generará al registrar la solicitud en esta modalidad y tendrá una vigencia de 24 horas, después de las cuales se cerrará automáticamente la confirmación de participación.
+
+El sistema facilitará la evaluación de las solicitudes de reservación considerando la disponibilidad y capacidad de los vehículos, su estado operativo y la respuesta de los conductores ante las propuestas de asignación. La decisión definitiva de aprobación o rechazo corresponderá al administrador del servicio de transporte.
+
+El sistema incorporará tecnologías del Internet de las Cosas (IoT) para el monitoreo de la presencia de los vehículos en las instalaciones institucionales, proporcionando información complementaria para determinar su disponibilidad.
+
+El proyecto contempla tres componentes principales: gestión administrativa, gestión de reservaciones y monitoreo vehicular mediante IoT.
+
+#### **Componentes y funcionalidades contempladas**
+
+| **Componente**                       | **Funcionalidades contempladas**                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Gestión administrativa**           | Gestión de usuarios, roles, permisos, vehículos, conductores y sus respectivas asignaciones. Consulta y actualización de la información necesaria para la administración del servicio de transporte y del estado operativo de los vehículos.                                                                                                                                                                                              |
+| ---                                  | ---                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| **Gestión de reservaciones**         | Gestión de solicitudes de transporte institucional, consulta de disponibilidad, planificación de reservaciones, registro de la cantidad de pasajeros, generación de invitaciones y confirmación de participación cuando corresponda, verificación del correo institucional, asignación de recursos vehiculares, gestión de las respuestas de los conductores, evaluación, aprobación o rechazo de solicitudes y seguimiento de su estado. |
+| ---                                  | ---                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| **Monitoreo vehicular mediante IoT** | Identificación de vehículos, detección de entradas y salidas de las instalaciones institucionales, registro de movimientos y consulta de la presencia vehicular. Integración de esta información con el estado operativo y las reservaciones para determinar la disponibilidad de los vehículos.                                                                                                                                          |
+| ---                                  | ---                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+
+#### **Limitaciones del alcance**
+
+El proyecto se limitará a las funcionalidades relacionadas con la gestión de reservaciones, la administración de la información necesaria para el servicio de transporte y el monitoreo de la disponibilidad vehicular. Por consiguiente, no contempla los siguientes aspectos:
+
+- Seguimiento geográfico de los vehículos mediante GPS durante sus recorridos.
+- Gestión del mantenimiento preventivo y correctivo de los vehículos.
+- Diagnóstico automatizado del estado mecánico de los vehículos.
+- Gestión del consumo de combustible, gastos, presupuestos y procesos financieros.
+- Optimización automatizada de rutas de transporte.
+- Gestión académica de estudiantes, carreras, cursos, asignaturas y matrículas.
+- Gestión de estructuras jerárquicas y cargos administrativos de la institución.
+- Control automatizado de la asistencia física de los participantes durante los viajes.
+- Sustitución de los procedimientos administrativos y autorizaciones institucionales que se encuentren fuera del proceso de reservación.
+
+El componente IoT utilizará ESP32, identificación mediante RFID, sensores infrarrojos para determinar la dirección del movimiento y comunicación MQTT. Como alternativa preliminar para una maqueta se contempla un módulo RC522, etiquetas RFID MIFARE de 13,56 MHz y dos sensores FC-51. El alcance físico de la implementación (maqueta o prueba real) queda pendiente de consulta con el docente y estará sujeto a la viabilidad técnica, recursos y autorizaciones institucionales.
+
+La intervención de los participantes mediante invitaciones se limitará a la consulta de información de las actividades institucionales asociadas a una reservación y a la confirmación o rechazo de su participación, sin requerir la administración de cuentas permanentes para esta finalidad.
+
+## **D. Actores y roles del sistema**
+
+El sistema UniBus contempla diferentes actores que intervienen en los procesos de gestión administrativa, reservación y monitoreo vehicular. Cada actor dispondrá de mecanismos de acceso y funcionalidades acordes con sus responsabilidades y su participación dentro del servicio de transporte institucional.
+
+Los actores se definirán de acuerdo con las responsabilidades que desempeñan dentro del sistema, independientemente de los cargos institucionales que ocupen.
+
+El sistema establecerá tres roles predefinidos para los usuarios con cuentas permanentes: administrador, solicitante y conductor. Cada cuenta tendrá asignado un único rol, cuyas funcionalidades estarán previamente establecidas por el sistema.
+
+Adicionalmente, se contemplan participantes con acceso temporal y sistemas externos que intervienen en la operación de UniBus.
+
+### **D.1. Actores humanos**
+
+| **Actor**     | **Descripción**                                                                                                                                                                                                                                              | **Responsabilidades dentro del sistema**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Administrador | Personal responsable de la administración y coordinación del servicio de transporte institucional.                                                                                                                                                           | Gestionar las cuentas de usuario y asignarles uno de los roles predefinidos; gestionar vehículos, conductores y sus respectivas asignaciones; consultar y actualizar el estado operativo de los vehículos; consultar la disponibilidad vehicular; evaluar las solicitudes de reservación; proponer y modificar asignaciones de vehículos y conductores; aprobar o rechazar definitivamente las solicitudes considerando la capacidad vehicular, el estado operativo, la disponibilidad de los recursos y la respuesta del conductor; supervisar los movimientos vehiculares y consultar historiales y reportes. |
+| ---           | ---                                                                                                                                                                                                                                                          | ---                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Solicitante   | Personal institucional autorizado que requiere el servicio de transporte para el desarrollo de actividades académicas, administrativas u otras actividades institucionales. Comprende docentes, asistentes, directores, decanos y demás personal autorizado. | Consultar la disponibilidad vehicular; registrar solicitudes de reservación; determinar la cantidad de pasajeros mediante el registro directo o la confirmación de participación; compartir las invitaciones generadas por el sistema; consultar las respuestas y la cantidad de pasajeros confirmados; realizar el seguimiento de sus solicitudes y cancelarlas conforme a las condiciones establecidas.                                                                                                                                                                                                       |
+| ---           | ---                                                                                                                                                                                                                                                          | ---                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Conductor     | Personal responsable de la operación de los vehículos institucionales.                                                                                                                                                                                       | Consultar las propuestas de asignación de viajes; aceptar o rechazar dichas propuestas; consultar la información de los viajes asignados y reportar las condiciones operativas del vehículo bajo su responsabilidad que puedan afectar su disponibilidad.                                                                                                                                                                                                                                                                                                                                                       |
+| ---           | ---                                                                                                                                                                                                                                                          | ---                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Participante  | Miembro de la comunidad universitaria invitado a participar en una actividad institucional asociada a una solicitud de reservación, independientemente de su condición académica o cargo institucional.                                                      | Acceder mediante un enlace de invitación; verificar su correo institucional; consultar la información de la actividad y confirmar o rechazar su participación dentro del periodo establecido, sin requerir una cuenta permanente en UniBus.                                                                                                                                                                                                                                                                                                                                                                     |
+| ---           | ---                                                                                                                                                                                                                                                          | ---                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+
+### **D.2. Actores externos**
+
+| **Actor externo**              | **Descripción**                                                                                                                                                  | **Responsabilidades dentro del sistema**                                                                                                                                                   |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Subsistema IoT                 | Conjunto de dispositivos electrónicos destinados a la identificación de los vehículos institucionales y la detección de sus movimientos en los puntos de acceso. | Identificar los vehículos institucionales, detectar sus entradas y salidas y transmitir los eventos correspondientes a UniBus para su procesamiento y registro.                            |
+| ---                            | ---                                                                                                                                                              | ---                                                                                                                                                                                        |
+| Servicio de correo electrónico | Servicio externo utilizado para el envío de comunicaciones electrónicas generadas por UniBus.                                                                    | Enviar códigos temporales para la verificación del correo institucional, enlaces de recuperación de contraseña y notificaciones relacionadas con los procesos contemplados por el sistema. |
+| ---                            | ---                                                                                                                                                              | ---                                                                                                                                                                                        |
+
+### **D.3. Modalidades de acceso al sistema**
+
+El sistema establecerá diferentes modalidades de acceso de acuerdo con la naturaleza y las responsabilidades de cada actor.
+
+Los usuarios con cuentas permanentes se autenticarán mediante correo institucional y contraseña administrados por UniBus, sin depender de un servicio externo de autenticación de la Universidad Nacional de Loja. El acceso a las funcionalidades estará determinado por el rol asignado a cada cuenta.
+
+Los participantes dispondrán de un mecanismo de acceso temporal mediante invitaciones, mientras que los sistemas externos interactuarán con UniBus mediante mecanismos de comunicación e integración técnica autorizados.
+
+| **Actor**                      | **Modalidad de acceso**                                                                                                              | **Requiere cuenta permanente en UniBus** |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| Administrador                  | Autenticación mediante correo institucional y contraseña, con acceso a las funcionalidades correspondientes al rol de administrador. | Sí                                       |
+| ---                            | ---                                                                                                                                  | ---                                      |
+| Solicitante                    | Autenticación mediante correo institucional y contraseña, con acceso a las funcionalidades correspondientes al rol de solicitante.   | Sí                                       |
+| ---                            | ---                                                                                                                                  | ---                                      |
+| Conductor                      | Autenticación mediante correo institucional y contraseña, con acceso a las funcionalidades correspondientes al rol de conductor.     | Sí                                       |
+| ---                            | ---                                                                                                                                  | ---                                      |
+| Participante                   | Acceso mediante un enlace de invitación vigente y verificación del correo institucional mediante un código temporal.                 | No                                       |
+| ---                            | ---                                                                                                                                  | ---                                      |
+| Subsistema IoT                 | Comunicación mediante el protocolo MQTT y mecanismos de identificación y autenticación técnica.                                      | No aplica                                |
+| ---                            | ---                                                                                                                                  | ---                                      |
+| Servicio de correo electrónico | Integración mediante mecanismos de comunicación y autenticación autorizados para el envío de correos electrónicos.                   | No aplica                                |
+| ---                            | ---                                                                                                                                  | ---                                      |
