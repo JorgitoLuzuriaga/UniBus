@@ -1,6 +1,6 @@
 # UniBus
 
-Sistema de gestión de transporte de la Universidad Nacional de Loja. Un solicitante pide un vehículo, el administrador gestiona la flota y el conductor confirma el viaje. Quien va a viajar no crea una cuenta: responde por un enlace.
+Sistema de gestión de transporte de la Universidad Nacional de Loja. Un solicitante pide un vehículo, el administrador gestiona la flota y el conductor confirma el viaje. Quien va a viajar no crea una cuenta: responde por un enlace
 
 Sitio publicado: https://gestion-transporte-unl.onrender.com
 
