@@ -6,6 +6,26 @@ Sitio publicado: https://gestion-transporte-unl.onrender.com
 
 La rama que Render despliega es `develop`.
 
+## Cuentas y contraseñas
+
+Este archivo no incluye contraseñas. Nadie debe escribir la suya aquí, ni en el código, ni en un commit.
+
+Cada persona crea la suya:
+
+1. En local, la primera cuenta de administrador se crea con este comando, dentro de la carpeta `gestion_vehicular`:
+
+```powershell
+python manage.py createsuperuser
+```
+
+2. El comando pregunta el correo y la contraseña. Usa tu correo `@unl.edu.ec` y una clave de al menos 8 caracteres. No uses solo números ni una palabra común. Esa clave queda solo en tu base de datos.
+
+3. Los demás compañeros abren http://127.0.0.1:8000/registrarse/ y se registran con su propio correo institucional y su propia contraseña.
+
+4. El administrador entra a http://127.0.0.1:8000/admin/ y asigna a cada cuenta el rol **Solicitante** o **Conductor**. Hasta entonces la persona puede iniciar sesión, pero ve una pantalla de espera.
+
+En el sitio publicado el registro es el mismo, en https://gestion-transporte-unl.onrender.com/registrarse/. El administrador asigna el rol desde el admin de Django.
+
 ## Cómo está organizado
 
 ```
@@ -31,7 +51,7 @@ UniBus/
 
 | Quién | Cómo entra | Qué hace |
 | --- | --- | --- |
-| Administrador | Cuenta con acceso de staff | Ve la flota, las solicitudes y asigna roles |
+| Administrador | Cuenta creada con `createsuperuser` o marcada como staff | Ve la flota, las solicitudes y asigna roles |
 | Solicitante | Rol asignado por el administrador | Crea una solicitud de transporte |
 | Conductor | Rol asignado por el administrador | Acepta o rechaza el viaje y entrega el informe |
 | Participante | Sin cuenta | Abre el enlace de la solicitud, confirma su correo con un código y responde una sola vez |
@@ -54,64 +74,52 @@ python manage.py runserver
 
 Abre http://127.0.0.1:8000/
 
+`sembrar_cuentas` solo agrega vehículos y solicitudes de ejemplo. No crea usuarios y no elige contraseñas.
+
 Sin `DATABASE_URL`, Django usa el archivo `gestion_vehicular/db.sqlite3`. Esa base es solo de tu computadora. No tiene las cuentas ni las solicitudes del sitio publicado.
 
 ### Archivo `.env`
 
-Crea `gestion_vehicular/.env`. Git no lo sube. El arranque exige las dos claves de reCAPTCHA. Para probar en local sirven las claves de prueba de Google:
+Crea `gestion_vehicular/.env`. Git no lo sube. No pongas contraseñas de usuarios en ese archivo.
+
+El arranque exige dos claves de reCAPTCHA. Cada quien las crea en https://www.google.com/recaptcha/admin con el tipo reCAPTCHA v2, casilla "No soy un robot". Google muestra una clave de sitio y una clave secreta. Esas dos van en el `.env`, no en el README:
 
 ```
-RECAPTCHA_PUBLIC_KEY=6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI
-RECAPTCHA_PRIVATE_KEY=6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe
+RECAPTCHA_PUBLIC_KEY=la clave de sitio que te da Google
+RECAPTCHA_PRIVATE_KEY=la clave secreta que te da Google
 ```
 
-El correo institucional solo se envía si agregas la clave de Brevo. Sin ella, el registro y los códigos fallan al pulsar enviar, pero el resto de pantallas funciona.
+El correo institucional solo se envía si agregas tu clave de Brevo. Sin ella, el registro y los códigos fallan al pulsar enviar, pero el resto de pantallas funciona. La clave se obtiene en el panel de Brevo y tampoco se escribe en Git:
 
 ```
-BREVO_API_KEY=
-BREVO_SENDER=Gestión de Transporte UNL <jorge.luzuriaga@unl.edu.ec>
+BREVO_API_KEY=tu clave de Brevo
+BREVO_SENDER=Nombre del remitente <correo-verificado-en-brevo>
 ```
 
-`DATABASE_URL` se deja vacía en local. No copies aquí la dirección de Neon.
-
-### Cuentas
-
-Cada persona crea la suya. No se guardan contraseñas en el repositorio, en el README ni en el código.
-
-La primera cuenta de administrador se crea en local. El comando pregunta el correo y la contraseña, y solo quedan en tu base:
-
-```powershell
-python manage.py createsuperuser
-```
-
-Usa un correo `@unl.edu.ec` y una contraseña propia, de al menos 8 caracteres, que no sea una palabra común ni solo números.
-
-Los demás compañeros entran a http://127.0.0.1:8000/registrarse/ y se registran con su correo institucional. Después, el administrador abre http://127.0.0.1:8000/admin/ y les asigna **Solicitante** o **Conductor**. Hasta ese momento pueden iniciar sesión, pero ven una pantalla de espera.
-
-`python manage.py sembrar_cuentas` solo agrega vehículos y solicitudes de ejemplo (`UNL-1001`, `UNL-2040`, `UNL-3312` y `UNL-0188`). No elige contraseñas.
+`DATABASE_URL` se deja vacía en local. No copies aquí la dirección de la base de producción.
 
 ## Sitio en Render
 
 Render publica la rama `develop`. La base de producción es PostgreSQL en Neon, no el archivo SQLite.
 
-En el servicio web de Render tienen que existir estas variables:
+En el servicio web de Render tienen que existir estas variables. Los valores se pegan en el panel de Render, no en este archivo:
 
 | Variable | Para qué |
 | --- | --- |
 | `DATABASE_URL` | Cadena de conexión de Neon. Debe incluir `sslmode=require` |
 | `BREVO_API_KEY` | Envío de los códigos de correo |
 | `BREVO_SENDER` | Remitente verificado en Brevo |
-| `RECAPTCHA_PUBLIC_KEY` | Clave pública real de reCAPTCHA |
-| `RECAPTCHA_PRIVATE_KEY` | Clave secreta real de reCAPTCHA |
+| `RECAPTCHA_PUBLIC_KEY` | Clave de sitio de reCAPTCHA |
+| `RECAPTCHA_PRIVATE_KEY` | Clave secreta de reCAPTCHA |
 
-Al arrancar, el servicio ejecuta las migraciones y `sembrar_cuentas`. Ese comando no escribe contraseñas. Si hace falta definir la del administrador que ya existe, crea en Render la variable privada `CLAVE_ADMIN`, vuelve a desplegar y después bórrala del panel. No la pongas en Git.
+Al arrancar, el servicio ejecuta las migraciones y `sembrar_cuentas`. Ese comando no escribe contraseñas.
 
 El servicio gratuito se duerme si nadie lo visita. La primera carga tarda, pero los datos siguen en Neon. La base local no se sincroniza con esa base: lo que creas en tu computadora no aparece en el sitio, ni al revés.
 
 ## Cómo colaborar
 
 1. Clona el repositorio y trabaja sobre `develop`, o abre una rama propia a partir de ella.
-2. No subas `.env`, `db.sqlite3` ni carpetas `__pycache__`.
+2. No subas `.env`, `db.sqlite3`, contraseñas ni carpetas `__pycache__`.
 3. Cuando el cambio esté listo, intégralo a `develop`. Ese es el código que vuelve a desplegar Render.
 
 Los requisitos del sistema están en `docs/requerimientos/`.
