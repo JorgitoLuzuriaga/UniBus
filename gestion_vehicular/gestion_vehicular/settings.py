@@ -12,6 +12,8 @@ https://djangoproject.com
 
 import os
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
 from decouple import config
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -86,12 +88,35 @@ WSGI_APPLICATION = 'gestion_vehicular.wsgi.application'
 # Database
 # https://djangoproject.com#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+def _base_postgres(url):
+    parsed = urlparse(url)
+    consulta = parse_qs(parsed.query)
+    opciones = {'sslmode': consulta.get('sslmode', ['require'])[-1]}
+    host = parsed.hostname or ''
+    return {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': unquote(parsed.path.lstrip('/')),
+        'USER': unquote(parsed.username or ''),
+        'PASSWORD': unquote(parsed.password or ''),
+        'HOST': host,
+        'PORT': parsed.port or 5432,
+        'CONN_MAX_AGE': 0 if 'pooler' in host else 60,
+        'CONN_HEALTH_CHECKS': True,
+        'DISABLE_SERVER_SIDE_CURSORS': 'pooler' in host,
+        'OPTIONS': opciones,
     }
-}
+
+
+_database_url = config('DATABASE_URL', default='').strip()
+if _database_url:
+    DATABASES = {'default': _base_postgres(_database_url)}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation
