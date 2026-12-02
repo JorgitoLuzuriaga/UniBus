@@ -5,7 +5,7 @@ import time
 from django.contrib.auth.hashers import check_password, make_password
 from django.db import IntegrityError, transaction
 from django.shortcuts import render, redirect, get_object_or_404
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.views.generic import TemplateView, CreateView, ListView, UpdateView, DetailView, DeleteView
 from django.views import View
 from django.contrib.auth.views import LoginView
@@ -24,22 +24,71 @@ from django.core.mail import send_mail
 from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from datetime import timedelta
-from .models import Reserva, Vehiculo, EstadoReserva, Conductor, Asistencia, EstadoAsistencia, Cuenta, EstadoOperativo, \
-    Notificacion, InformeViaje, IntentoRegistro
+from .models import (
+    Reserva, Vehiculo, EstadoReserva, Conductor, Cuenta, EstadoOperativo,
+    Notificacion, InformeViaje, IntentoRegistro, Docente, Facultad,
+    ModalidadSolicitud, Participacion, EstadoParticipacion,
+)
 from .forms import (
     ReservaForm, VehiculoForm, GestionReservaForm, UnlAuthenticationForm, PerfilUsuarioForm,
     RegistroUnlForm, InformeViajeForm, CodigoRegistroForm, UnlPasswordResetForm, RecuperarContrasenaForm,
 )
-from .correos import enviar_codigo_verificacion, enviar_codigo_recuperacion, notificar_registro_a_admins
+from .correos import (
+    enviar_codigo_verificacion, enviar_codigo_recuperacion, notificar_registro_a_admins,
+    enviar_codigo_participacion,
+)
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
 SOLICITUD_SESION = 'solicitud_registro'
 CODIGO_CUENTA_SESION = 'codigo_cuenta'
 RECUPERACION_SESION = 'recuperar_clave'
+INVITACION_SESION = 'invitacion_participante'
 CODIGO_MINUTOS = 15
 MAX_INTENTOS_CODIGO = 5
+ANTICIPACION_DIAS = 7
+
+
+def puede_solicitar(user):
+    return (
+        hasattr(user, 'docente_perfil')
+        or user.rol_asignado in (User.RolesDisponibles.SOLICITANTE, User.RolesDisponibles.DOCENTE)
+        or user.is_staff
+        or user.is_superuser
+        or hasattr(user, 'administrador_perfil')
+    )
+
+
+def obtener_solicitante(user, crear=False):
+    if hasattr(user, 'docente_perfil'):
+        return user.docente_perfil
+    if not crear or not puede_solicitar(user):
+        return None
+    if not (user.nombres and user.apellidos and user.cedula):
+        return None
+    try:
+        return Docente.objects.create(
+            cuenta=user,
+            nombres=user.nombres,
+            apellidos=user.apellidos,
+            cedula=user.cedula,
+            facultad=user.facultad or Facultad.FEIRNNR,
+            titulo='Personal UNL',
+            cargo='Administrador' if (user.is_staff or hasattr(user, 'administrador_perfil')) else 'Solicitante',
+        )
+    except IntegrityError:
+        return None
+
+
+class SoloAdminMixin(LoginRequiredMixin):
+    def dispatch(self, request, *args, **kwargs):
+        user = request.user
+        if not (user.is_staff or user.is_superuser or hasattr(user, 'administrador_perfil')):
+            messages.error(request, 'Solo el administrador gestiona este módulo.')
+            return redirect('dashboard_redirect')
+        return super().dispatch(request, *args, **kwargs)
 
 # --- AUTENTICACIÓN ---
 class UnlLoginView(LoginView):
@@ -72,15 +121,20 @@ def dashboard_redirect(request):
         return render(request, 'core/error_rol.html', {
             'titulo': 'Solicitud en espera',
             'mensaje': 'Tu correo ya está confirmado. Falta que un administrador te asigne un rol.',
-            'detalle': 'El administrador recibió el aviso. Cuando te asigne estudiante, docente o conductor desde el panel, podrás entrar a los módulos. Mientras tanto debes esperar.',
+            'detalle': 'Cuando te asigne solicitante o conductor, podrás entrar a los módulos. Mientras tanto debes esperar.',
         })
-    
-    if hasattr(user, 'administrador_perfil'):
+
+    if user.rol_asignado == User.RolesDisponibles.ESTUDIANTE and not es_admin and not hasattr(user, 'docente_perfil'):
+        return render(request, 'core/error_rol.html', {
+            'titulo': 'Esta cuenta ya no tiene un módulo',
+            'mensaje': 'Participar en un viaje ya no requiere una cuenta.',
+            'detalle': 'Quien organiza el viaje te enviará un enlace. Ahí confirmas con tu correo institucional y un código, sin registrarte. Si necesitas pedir un vehículo, pide al administrador el rol de solicitante.',
+        })
+
+    if es_admin:
         return redirect('admin_dashboard')
     elif hasattr(user, 'docente_perfil'):
         return redirect('docente_home')
-    elif hasattr(user, 'estudiante_perfil'):
-        return redirect('estudiante_home')
     elif hasattr(user, 'conductor_perfil'):
         return redirect('conductor_home')
     elif user.is_superuser or user.is_staff:
@@ -461,13 +515,28 @@ class SolicitarReservaView(LoginRequiredMixin, CreateView):
     model = Reserva
     form_class = ReservaForm
     template_name = 'core/solicitud_form.html'
-    success_url = reverse_lazy('docente_home')
+
+    def dispatch(self, request, *args, **kwargs):
+        if not puede_solicitar(request.user):
+            messages.error(request, 'Solo un solicitante o un administrador puede pedir un vehículo.')
+            return redirect('dashboard_redirect')
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_success_url(self):
+        return reverse('docente_reserva_detalle', args=[self.object.pk])
 
     def form_valid(self, form):
-        if hasattr(self.request.user, 'docente_perfil'):
-            form.instance.solicitante = self.request.user.docente_perfil
+        perfil = obtener_solicitante(self.request.user, crear=True)
+        if perfil is None:
+            form.add_error(None, 'Para solicitar transporte la cuenta necesita nombres, apellidos y cédula.')
+            return self.form_invalid(form)
+        form.instance.solicitante = perfil
+        if form.cleaned_data.get('modalidad') == ModalidadSolicitud.INVITACION:
+            horas = form.cleaned_data.get('horas_vigencia') or 24
+            form.instance.invitacion_expira = timezone.now() + timedelta(hours=horas)
+        else:
+            form.instance.invitacion_expira = None
 
-        # VALIDACIÓN DE CHOQUE DE HORARIOS
         inicio = form.cleaned_data['fechaInicio']
         fin = form.cleaned_data['fechaFin']
         aforo = form.cleaned_data['aforo']
@@ -496,11 +565,8 @@ class SolicitarReservaView(LoginRequiredMixin, CreateView):
             messages.warning(self.request, "Sin vehículo disponible en ese horario. Enviado a lista de espera.")
 
         response = super().form_valid(form)
-
-        estudiantes = form.cleaned_data.get('estudiantes_seleccion')
-        if estudiantes:
-            for est in estudiantes:
-                Asistencia.objects.create(reserva=self.object, estudiante=est, estado=EstadoAsistencia.SIN_RESPUESTA)
+        if self.object.modalidad == ModalidadSolicitud.INVITACION:
+            messages.success(self.request, 'Solicitud creada. Copia el enlace y compártelo con quienes van a viajar.')
         return response
 
 
@@ -510,8 +576,9 @@ class MisReservasListView(LoginRequiredMixin, ListView):
     context_object_name = 'reservas'
 
     def get_queryset(self):
-        if hasattr(self.request.user, 'docente_perfil'):
-            return Reserva.objects.filter(solicitante=self.request.user.docente_perfil).order_by('-fechaInicio')
+        perfil = obtener_solicitante(self.request.user)
+        if perfil:
+            return Reserva.objects.filter(solicitante=perfil).order_by('-fechaInicio')
         return Reserva.objects.none()
 
 
@@ -521,28 +588,43 @@ class DocenteReservaDetailView(LoginRequiredMixin, DetailView):
     context_object_name = 'reserva'
 
     def get_queryset(self):
-        if hasattr(self.request.user, 'docente_perfil'): return Reserva.objects.filter(
-            solicitante=self.request.user.docente_perfil)
+        perfil = obtener_solicitante(self.request.user)
+        if perfil:
+            return Reserva.objects.filter(solicitante=perfil)
+        if self.request.user.is_staff or self.request.user.is_superuser or hasattr(self.request.user, 'administrador_perfil'):
+            return Reserva.objects.all()
         return Reserva.objects.none()
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx['confirmados_count'] = self.object.asistencias.filter(estado=EstadoAsistencia.CONFIRMADO).count()
-        ctx['total_estudiantes'] = self.object.asistencias.count()
+        reserva = self.object
+        ctx['confirmados_count'] = reserva.pasajeros_confirmados()
+        ctx['participaciones'] = reserva.participaciones.all()
+        ctx['rechazados_count'] = reserva.participaciones.filter(estado=EstadoParticipacion.RECHAZADO).count()
+        if reserva.modalidad == ModalidadSolicitud.INVITACION and reserva.token_invitacion:
+            ctx['enlace_invitacion'] = self.request.build_absolute_uri(
+                reverse('invitacion_publica', args=[reserva.token_invitacion])
+            )
         return ctx
 
 
 class CancelarReservaDocenteView(LoginRequiredMixin, View):
     def post(self, request, pk):
-        reserva = get_object_or_404(Reserva, pk=pk, solicitante=request.user.docente_perfil)
+        perfil = obtener_solicitante(request.user)
+        if perfil is None:
+            messages.error(request, 'No tienes solicitudes para anular.')
+            return redirect('dashboard_redirect')
+        reserva = get_object_or_404(Reserva, pk=pk, solicitante=perfil)
         estados_permitidos = [EstadoReserva.ESPERA_ADMIN, EstadoReserva.ESPERA_CONDUCTOR]
 
-        if reserva.estado in estados_permitidos:
+        if reserva.fechaInicio - timezone.now() < timedelta(days=ANTICIPACION_DIAS):
+            messages.error(request, 'Solo puedes anular una solicitud con al menos 7 días de anticipación.')
+        elif reserva.estado in estados_permitidos:
             reserva.estado = EstadoReserva.ANULADA
             reserva.save()
-            messages.success(request, "Has anulado la solicitud de reserva correctamente.")
+            messages.success(request, 'Anulaste la solicitud.')
         else:
-            messages.error(request, "No puedes anular esta reserva porque ya fue procesada o finalizada.")
+            messages.error(request, 'Esta solicitud ya fue procesada y no se puede anular.')
 
         return redirect('lista_reservas')
 
@@ -609,19 +691,23 @@ class CrearInformeViajeView(LoginRequiredMixin, CreateView):
 # --- ADMIN ---
 @login_required
 def admin_dashboard(request):
-    if not hasattr(request.user, 'administrador_perfil') and not request.user.is_superuser: return redirect('login')
+    if not (hasattr(request.user, 'administrador_perfil') or request.user.is_superuser or request.user.is_staff):
+        return redirect('login')
     nombre = request.user.administrador_perfil.getNombreCompleto() if hasattr(request.user,
                                                                               'administrador_perfil') else 'SuperAdmin'
     context = {
         'user_name': nombre,
         'vehiculos_activos': Vehiculo.objects.filter(estado=EstadoOperativo.ACTIVO).count(),
         'reservas_pendientes': Reserva.objects.filter(estado=EstadoReserva.ESPERA_ADMIN).count(),
-        'usuarios_totales': Cuenta.objects.count()
+        'usuarios_totales': Cuenta.objects.count(),
+        'en_mantenimiento': Vehiculo.objects.filter(estado=EstadoOperativo.EN_MANTENIMIENTO).count(),
+        'sin_conductor': Vehiculo.objects.filter(conductor__isnull=True, estado=EstadoOperativo.ACTIVO).count(),
+        'puede_solicitar': puede_solicitar(request.user),
     }
     return render(request, 'core/admin_dashboard.html', context)
 
 
-class AdminReservasListView(LoginRequiredMixin, ListView):
+class AdminReservasListView(SoloAdminMixin, ListView):
     model = Reserva
     template_name = 'core/admin_reservas_list.html'
     context_object_name = 'reservas'
@@ -629,7 +715,7 @@ class AdminReservasListView(LoginRequiredMixin, ListView):
     def get_queryset(self): return Reserva.objects.exclude(estado=EstadoReserva.ANULADA).order_by('-fechaInicio')
 
 
-class AdminReservaDetailView(LoginRequiredMixin, DetailView):
+class AdminReservaDetailView(SoloAdminMixin, DetailView):
     model = Reserva
     template_name = 'core/admin_reserva_detail.html'
     context_object_name = 'reserva'
@@ -643,7 +729,7 @@ class AdminReservaDetailView(LoginRequiredMixin, DetailView):
         return context
 
 
-class GestionarReservaView(LoginRequiredMixin, UpdateView):
+class GestionarReservaView(SoloAdminMixin, UpdateView):
     model = Reserva
     form_class = GestionReservaForm
     template_name = 'core/gestion_reserva_form.html'
@@ -654,7 +740,7 @@ class GestionarReservaView(LoginRequiredMixin, UpdateView):
         return super().form_valid(form)
 
 
-class EliminarReservaView(LoginRequiredMixin, DeleteView):
+class EliminarReservaView(SoloAdminMixin, DeleteView):
     model = Reserva
     template_name = 'core/reserva_confirm_delete.html'
     success_url = reverse_lazy('admin_reservas')
@@ -664,13 +750,33 @@ class EliminarReservaView(LoginRequiredMixin, DeleteView):
         return super().delete(request, *args, **kwargs)
 
 
-class AdminVehiculosListView(LoginRequiredMixin, ListView):
+class AdminVehiculosListView(SoloAdminMixin, ListView):
     model = Vehiculo
     template_name = 'core/admin_vehiculos_list.html'
     context_object_name = 'vehiculos'
 
+    def get_queryset(self):
+        vehiculos = Vehiculo.objects.select_related('conductor', 'universidad').order_by('placa')
+        estado = self.request.GET.get('estado') or ''
+        texto = (self.request.GET.get('q') or '').strip()
+        if estado:
+            vehiculos = vehiculos.filter(estado=estado)
+        if texto:
+            vehiculos = vehiculos.filter(Q(placa__icontains=texto) | Q(modelo__icontains=texto))
+        return vehiculos
 
-class CrearVehiculoView(LoginRequiredMixin, CreateView):
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['q'] = (self.request.GET.get('q') or '').strip()
+        ctx['estado'] = self.request.GET.get('estado') or ''
+        ctx['estados'] = EstadoOperativo.choices
+        ctx['activos'] = Vehiculo.objects.filter(estado=EstadoOperativo.ACTIVO).count()
+        ctx['mantenimiento'] = Vehiculo.objects.filter(estado=EstadoOperativo.EN_MANTENIMIENTO).count()
+        ctx['sin_conductor'] = Vehiculo.objects.filter(conductor__isnull=True).count()
+        return ctx
+
+
+class CrearVehiculoView(SoloAdminMixin, CreateView):
     model = Vehiculo
     form_class = VehiculoForm
     template_name = 'core/vehiculo_form.html'
@@ -681,7 +787,7 @@ class CrearVehiculoView(LoginRequiredMixin, CreateView):
         return super().form_valid(form)
 
 
-class EditarVehiculoView(LoginRequiredMixin, UpdateView):
+class EditarVehiculoView(SoloAdminMixin, UpdateView):
     model = Vehiculo
     form_class = VehiculoForm
     template_name = 'core/vehiculo_form.html'
@@ -692,7 +798,7 @@ class EditarVehiculoView(LoginRequiredMixin, UpdateView):
         return super().form_valid(form)
 
 
-class EliminarVehiculoView(LoginRequiredMixin, DeleteView):
+class EliminarVehiculoView(SoloAdminMixin, DeleteView):
     model = Vehiculo
     template_name = 'core/vehiculo_confirm_delete.html'
     success_url = reverse_lazy('admin_vehiculos')
@@ -702,7 +808,7 @@ class EliminarVehiculoView(LoginRequiredMixin, DeleteView):
         return super().delete(request, *args, **kwargs)
 
 
-class AdminUsuariosListView(LoginRequiredMixin, ListView):
+class AdminUsuariosListView(SoloAdminMixin, ListView):
     model = Cuenta
     template_name = 'core/admin_usuarios_list.html'
     context_object_name = 'usuarios'
@@ -710,30 +816,94 @@ class AdminUsuariosListView(LoginRequiredMixin, ListView):
     def get_queryset(self): return Cuenta.objects.all().order_by('-date_joined')
 
 
-# --- ESTUDIANTE ---
 @login_required
 def estudiante_home(request):
-    if not hasattr(request.user, 'estudiante_perfil'): return redirect('login')
-    estudiante = request.user.estudiante_perfil
+    messages.info(request, 'Participar en un viaje se hace con el enlace que envía el solicitante, sin una cuenta.')
+    return redirect('dashboard_redirect')
+
+
+def invitacion_publica(request, token):
+    reserva = get_object_or_404(Reserva, token_invitacion=token)
+    if reserva.modalidad != ModalidadSolicitud.INVITACION:
+        return render(request, 'core/invitacion.html', {'cerrada': True, 'reserva': reserva, 'motivo_cierre': 'Esta solicitud no usa enlace de confirmación.'})
+    if not reserva.invitacion_vigente:
+        return render(request, 'core/invitacion.html', {'cerrada': True, 'reserva': reserva, 'motivo_cierre': 'El plazo para confirmar ya terminó.'})
+
+    sesion = request.session.get(INVITACION_SESION) or {}
+    misma = sesion.get('token') == str(reserva.token_invitacion)
+    correo = (sesion.get('correo') or '') if misma else ''
+    verificado = bool(misma and sesion.get('verificado') and correo)
+    respuesta = Participacion.objects.filter(reserva=reserva, correo=correo).first() if correo else None
+    form = CodigoRegistroForm() if correo and not verificado else None
+
     if request.method == 'POST':
-        asistencia_id = request.POST.get('asistencia_id')
         accion = request.POST.get('accion')
-        try:
-            asistencia = Asistencia.objects.get(id=asistencia_id, estudiante=estudiante)
-            if accion == 'confirmar':
-                asistencia.estado = EstadoAsistencia.CONFIRMADO;
-                asistencia.save()
-                messages.success(request, f"Asistencia confirmada.")
-            elif accion == 'rechazar':
-                asistencia.estado = EstadoAsistencia.RECHAZADO;
-                asistencia.save()
-                messages.warning(request, f"Viaje rechazado.")
-        except Asistencia.DoesNotExist:
-            pass
-    mis_viajes = Asistencia.objects.filter(estudiante=estudiante).filter(
-        Q(reserva__estado='ACEPTADA') | Q(reserva__estado='FINALIZADA')).order_by('-reserva__fechaInicio')
-    return render(request, 'core/estudiante_home.html',
-                  {'user_name': estudiante.getNombreCompleto(), 'mis_viajes': mis_viajes})
+        if accion == 'correo':
+            correo_nuevo = (request.POST.get('correo') or '').strip().lower()
+            if not correo_nuevo.endswith('@unl.edu.ec'):
+                messages.error(request, 'Usa un correo institucional @unl.edu.ec.')
+            elif Participacion.objects.filter(reserva=reserva, correo=correo_nuevo).exists():
+                messages.info(request, 'Ese correo ya respondió a esta salida. La respuesta no se puede cambiar.')
+            else:
+                codigo = _nuevo_codigo()
+                try:
+                    enviar_codigo_participacion(correo_nuevo, codigo, reserva.motivo)
+                except Exception as exc:
+                    messages.error(request, _mensaje_fallo_correo(exc))
+                else:
+                    request.session[INVITACION_SESION] = {
+                        'token': str(reserva.token_invitacion),
+                        'correo': correo_nuevo,
+                        'codigo_hash': make_password(codigo),
+                        'expira': (timezone.now() + timedelta(minutes=CODIGO_MINUTOS)).isoformat(),
+                        'intentos': 0,
+                        'verificado': False,
+                    }
+                    messages.success(request, f'Enviamos un código a {correo_nuevo}. Escríbelo aquí, sin abrir enlaces del correo.')
+            return redirect('invitacion_publica', token=token)
+
+        if accion == 'codigo' and misma and not verificado:
+            form = CodigoRegistroForm(request.POST)
+            expira = parse_datetime(sesion.get('expira') or '') or timezone.now()
+            if timezone.is_naive(expira):
+                expira = timezone.make_aware(expira)
+            if timezone.now() > expira:
+                messages.error(request, 'El código venció. Pide uno nuevo.')
+            elif sesion.get('intentos', 0) >= MAX_INTENTOS_CODIGO:
+                messages.error(request, 'Demasiados intentos. Pide un código nuevo.')
+            elif form.is_valid() and check_password(form.cleaned_data['codigo'], sesion.get('codigo_hash', '')):
+                sesion['verificado'] = True
+                request.session[INVITACION_SESION] = sesion
+                messages.success(request, 'Correo confirmado. Ahora indica si viajas.')
+            else:
+                sesion['intentos'] = sesion.get('intentos', 0) + 1
+                request.session[INVITACION_SESION] = sesion
+                messages.error(request, 'El código no coincide.')
+            return redirect('invitacion_publica', token=token)
+
+        if accion in ('confirmar', 'rechazar') and verificado and respuesta is None:
+            try:
+                Participacion.objects.create(
+                    reserva=reserva,
+                    correo=correo,
+                    nombres=(request.POST.get('nombres') or '').strip(),
+                    apellidos=(request.POST.get('apellidos') or '').strip(),
+                    estado=EstadoParticipacion.CONFIRMADO if accion == 'confirmar' else EstadoParticipacion.RECHAZADO,
+                )
+            except IntegrityError:
+                messages.info(request, 'Ese correo ya respondió a esta salida.')
+            else:
+                messages.success(request, 'Guardamos tu respuesta. No hace falta crear una cuenta.')
+            return redirect('invitacion_publica', token=token)
+
+    return render(request, 'core/invitacion.html', {
+        'reserva': reserva,
+        'correo': correo,
+        'verificado': verificado,
+        'respuesta': respuesta,
+        'form_codigo': form,
+        'cupo': reserva.pasajeros_confirmados(),
+    })
 
 
 class HomeView(TemplateView): template_name = 'core/home.html'

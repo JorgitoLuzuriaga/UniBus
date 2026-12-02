@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <div class="card shadow border-0">
+                <div class="card-header bg-success text-white">
+                    <h4 class="mb-0">Participar en un viaje</h4>
+                </div>
+                <div class="card-body p-4">
+                    {% if reserva %}
+                        <h5>{{ reserva.motivo }}</h5>
+                        <p class="mb-1"><strong>Destino:</strong> {{ reserva.destino_canton }}, {{ reserva.destino_parroquia }}</p>
+                        <p class="mb-1"><strong>Salida:</strong> {{ reserva.fechaInicio }}</p>
+                        <p class="mb-3"><strong>Organiza:</strong> {{ reserva.solicitante.getNombreCompleto }}</p>
+                    {% endif %}
+
+                    {% if cerrada %}
+                        <div class="alert alert-warning mb-0">{{ motivo_cierre }}</div>
+                    {% elif respuesta %}
+                        <div class="alert alert-success mb-0">
+                            Ya respondiste como <strong>{{ respuesta.get_estado_display }}</strong> con {{ respuesta.correo }}. Esa respuesta queda registrada y no se cambia.
+                        </div>
+                    {% elif not correo %}
+                        <p>No necesitas una cuenta. Confirma que tu correo institucional existe y luego indica si viajas.</p>
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="accion" value="correo">
+                            <label class="form-label fw-bold">Correo institucional</label>
+                            <input class="form-control mb-3" type="email" name="correo" placeholder="nombre.apellido@unl.edu.ec" required>
+                            <button class="btn btn-success" type="submit">Enviar código</button>
+                        </form>
+                    {% elif not verificado %}
+                        <p>Escribe el código que enviamos a <strong>{{ correo }}</strong>.</p>
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="accion" value="codigo">
+                            {{ form_codigo.codigo }}
+                            {{ form_codigo.codigo.errors }}
+                            <button class="btn btn-success mt-3" type="submit">Verificar código</button>
+                        </form>
+                        <form method="post" class="mt-3">
+                            {% csrf_token %}
+                            <input type="hidden" name="accion" value="correo">
+                            <input type="hidden" name="correo" value="{{ correo }}">
+                            <button class="btn btn-link p-0" type="submit">Enviar otro código</button>
+                        </form>
+                    {% else %}
+                        <p>Correo verificado: <strong>{{ correo }}</strong>. Esta respuesta se guarda una sola vez.</p>
+                        <form method="post" class="row g-2">
+                            {% csrf_token %}
+                            <div class="col-md-6">
+                                <label class="form-label">Nombres</label>
+                                <input class="form-control" name="nombres" maxlength="100">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Apellidos</label>
+                                <input class="form-control" name="apellidos" maxlength="100">
+                            </div>
+                            <div class="col-12 d-flex gap-2 mt-2">
+                                <button class="btn btn-success" name="accion" value="confirmar" type="submit">Sí, viajo</button>
+                                <button class="btn btn-outline-secondary" name="accion" value="rechazar" type="submit">No viajo</button>
+                            </div>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,6 +1,6 @@
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
-from .models import Reserva, Notificacion, EstadoReserva, Cuenta, Asistencia
+from .models import Reserva, Notificacion, EstadoReserva, Cuenta
 
 
 @receiver(pre_save, sender=Reserva)
@@ -54,14 +54,6 @@ def gestionar_flujo_reserva(sender, instance, created, **kwargs):
                 mensaje=f"Tu solicitud a {instance.destino_canton} ha sido APROBADA.",
                 link="/mis-reservas/"
             )
-
-            # C. Estudiantes
-            for asistencia in instance.asistencias.all():
-                Notificacion.objects.create(
-                    destinatario=asistencia.estudiante.cuenta,
-                    mensaje=f"Viaje confirmado a {instance.destino_canton}. Confirma tu asistencia.",
-                    link="/portal-estudiante/home/"
-                )
 
             if instance.conductor_id:
                 Notificacion.objects.create(

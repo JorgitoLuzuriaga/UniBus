@@ -24,8 +24,29 @@
             <div class="card-body">
                 <form method="post">
                     {% csrf_token %}
-                    {{ form.as_p }}
-                    <button type="submit" class="btn btn-success w-100 fw-bold mt-3">Guardar Vehículo</button>
+                    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+                    <h6 class="text-muted">Identificación</h6>
+                    <div class="row">
+                        <div class="col-md-4 mb-3"><label class="form-label">{{ form.placa.label }}</label>{{ form.placa }}{{ form.placa.errors }}</div>
+                        <div class="col-md-4 mb-3"><label class="form-label">{{ form.modelo.label }}</label>{{ form.modelo }}{{ form.modelo.errors }}</div>
+                        <div class="col-md-4 mb-3"><label class="form-label">{{ form.tipoVehiculo.label }}</label>{{ form.tipoVehiculo }}{{ form.tipoVehiculo.errors }}</div>
+                    </div>
+                    <h6 class="text-muted">Capacidad y sede</h6>
+                    <div class="row">
+                        <div class="col-md-4 mb-3"><label class="form-label">{{ form.aforo.label }}</label>{{ form.aforo }}{{ form.aforo.errors }}</div>
+                        <div class="col-md-8 mb-3"><label class="form-label">{{ form.universidad.label }}</label>{{ form.universidad }}{{ form.universidad.errors }}</div>
+                    </div>
+                    <h6 class="text-muted">Operación</h6>
+                    <div class="row">
+                        <div class="col-md-4 mb-3"><label class="form-label">{{ form.estado.label }}</label>{{ form.estado }}</div>
+                        <div class="col-md-4 mb-3"><label class="form-label">{{ form.condicion.label }}</label>{{ form.condicion }}</div>
+                        <div class="col-md-4 mb-3"><label class="form-label">{{ form.conductor.label }}</label>{{ form.conductor }}{{ form.conductor.errors }}</div>
+                    </div>
+                    <div class="form-check mb-3">
+                        {{ form.disponibilidad }}
+                        <label class="form-check-label" for="{{ form.disponibilidad.id_for_label }}">{{ form.disponibilidad.label }}</label>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100 fw-bold mt-3">Guardar vehículo</button>
                 </form>
             </div>
         </div>

@@ -11,7 +11,7 @@ from .models import (
     Conductor,
     Universidad,
 )
-from .models import Facultad, Carrera
+from .models import Facultad
 
 
 # --- FORMULARIO PERSONALIZADO ---
@@ -42,9 +42,10 @@ class CuentaAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         roles_operativos = {
-            Cuenta.RolesDisponibles.ESTUDIANTE,
+            Cuenta.RolesDisponibles.SOLICITANTE,
             Cuenta.RolesDisponibles.DOCENTE,
             Cuenta.RolesDisponibles.CONDUCTOR,
+            Cuenta.RolesDisponibles.ESTUDIANTE,
         }
         if obj.rol_asignado in roles_operativos:
             obj.activo = True
@@ -62,26 +63,16 @@ class CuentaAdmin(admin.ModelAdmin):
 
         if obj.activo:
             facultad_seleccionada = obj.facultad or Facultad.FEIRNNR
-            carrera_seleccionada = obj.carrera or Carrera.COMPUTACION
             licencia_ingresada = (obj.tipo_licencia or '').upper().replace('TIPO', '').strip() or 'C'
 
-            # --- CASO 1: SE ASIGNÓ ROL ESTUDIANTE ---
+            # El participante ya no tiene cuenta. Si alguien elige el rol antiguo, se convierte en solicitante.
             if obj.rol_asignado == Cuenta.RolesDisponibles.ESTUDIANTE:
-                # 1. Eliminamos perfiles de otros roles si existían previamente
-                if hasattr(obj, 'docente_perfil'):
-                    obj.docente_perfil.delete()
-                if hasattr(obj, 'conductor_perfil'):
-                    obj.conductor_perfil.delete()
-                
-                # 2. Creamos el perfil de estudiante si no lo tiene
-                if not hasattr(obj, 'estudiante_perfil'):
-                    Estudiante.objects.create(
-                        cuenta=obj, nombres=obj.nombres, apellidos=obj.apellidos,
-                        cedula=obj.cedula, facultad=facultad_seleccionada, carrera=carrera_seleccionada
-                    )
+                obj.rol_asignado = Cuenta.RolesDisponibles.SOLICITANTE
+                obj.save(update_fields=['rol_asignado'])
+                messages.info(request, 'El participante no tiene cuenta permanente. Se asignó el rol de solicitante.')
 
-            # --- CASO 2: SE ASIGNÓ ROL DOCENTE ---
-            elif obj.rol_asignado == Cuenta.RolesDisponibles.DOCENTE:
+            # --- SOLICITANTE (también cubre el valor antiguo DOCENTE) ---
+            if obj.rol_asignado in (Cuenta.RolesDisponibles.SOLICITANTE, Cuenta.RolesDisponibles.DOCENTE):
                 # 1. Limpieza de perfiles viejos
                 if hasattr(obj, 'estudiante_perfil'):
                     obj.estudiante_perfil.delete()
@@ -92,7 +83,8 @@ class CuentaAdmin(admin.ModelAdmin):
                 if not hasattr(obj, 'docente_perfil'):
                     Docente.objects.create(
                         cuenta=obj, nombres=obj.nombres, apellidos=obj.apellidos,
-                        cedula=obj.cedula, facultad=facultad_seleccionada, titulo='Docente UNL'
+                        cedula=obj.cedula, facultad=facultad_seleccionada,
+                        titulo='Personal UNL', cargo='Solicitante',
                     )
 
             # --- CASO 3: SE ASIGNÓ ROL CONDUCTOR ---

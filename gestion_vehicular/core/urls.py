@@ -27,6 +27,7 @@ urlpatterns = [
     path('portal-admin/dashboard/', views.admin_dashboard, name='admin_dashboard'),
     path('portal-docente/home/', views.docente_home, name='docente_home'),
     path('portal-estudiante/home/', views.estudiante_home, name='estudiante_home'),
+    path('invitacion/<uuid:token>/', views.invitacion_publica, name='invitacion_publica'),
     path('portal-conductor/home/', views.conductor_home, name='conductor_home'),
 
     # DOCENTE

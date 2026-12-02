@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333333; line-height: 1.6; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; }
+        .codigo { font-size: 32px; letter-spacing: 8px; font-weight: bold; color: #198754; text-align: center; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2 style="color: #198754; margin-top: 0;">Gestión de Transporte UNL</h2>
+        <p>Alguien te invitó a participar en: <strong>{{ actividad }}</strong>.</p>
+        <p>Escribe este código en la página del enlace que ya te compartieron. No hace falta crear una cuenta.</p>
+        <p class="codigo">{{ codigo }}</p>
+        <p>El código vence en {{ minutos }} minutos. Si no vas a participar, puedes ignorar este mensaje.</p>
+    </div>
+</body>
+</html>

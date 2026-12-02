@@ -77,6 +77,20 @@ def enviar_codigo_verificacion(correo, nombre, codigo):
     )
 
 
+def enviar_codigo_participacion(correo, codigo, actividad):
+    html = render_to_string('registration/codigo_participacion_email.html', {
+        'codigo': codigo,
+        'minutos': 15,
+        'actividad': actividad,
+    })
+    _enviar(
+        'Código para confirmar tu participación - Gestión de Transporte UNL',
+        html,
+        [correo],
+        _texto_codigo(correo, codigo, 15, f'Usa este código para responder si participas en: {actividad}.'),
+    )
+
+
 def enviar_confirmacion_registro(user, request):
     """Compatibilidad con enlaces de activación ya enviados."""
     protocolo = 'https' if request.is_secure() else 'http'

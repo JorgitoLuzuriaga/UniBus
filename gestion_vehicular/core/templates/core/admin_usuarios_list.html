@@ -38,8 +38,8 @@
                     <td>{{ u.correo }}</td>
                     <td>
                         {% if u.rol_nombre == 'Administrador' %} <span class="badge bg-dark">Admin</span>
-                        {% elif u.rol_nombre == 'Docente' %} <span class="badge bg-primary">Docente</span>
-                        {% elif u.rol_nombre == 'Estudiante' %} <span class="badge bg-info text-dark">Estudiante</span>
+                        {% elif u.rol_nombre == 'Solicitante' %} <span class="badge bg-primary">Solicitante</span>
+                        {% elif u.rol_nombre == 'Cuenta antigua' %} <span class="badge bg-info text-dark">Cuenta antigua</span>
                         {% elif u.rol_nombre == 'Conductor' %} <span class="badge bg-warning text-dark">Conductor</span>
                         {% else %} <span class="badge bg-secondary">Sin Perfil</span> {% endif %}
                     </td>

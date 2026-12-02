@@ -23,8 +23,9 @@
                     <h2 class="display-4 fw-bold">{{ vehiculos_activos }}</h2>
                     <p class="small">Activos</p>
                 </div>
-                <div class="card-footer bg-transparent border-0 text-end">
-                    <a href="{% url 'admin_vehiculos' %}" class="btn btn-light text-success fw-bold w-100 stretched-link">Flota <i class="bi bi-arrow-right"></i></a>
+                <div class="card-footer bg-transparent border-0">
+                    <p class="small mb-2">{{ en_mantenimiento }} en mantenimiento · {{ sin_conductor }} activos sin conductor</p>
+                    <a href="{% url 'admin_vehiculos' %}" class="btn btn-light text-success fw-bold w-100">Gestionar flota <i class="bi bi-arrow-right"></i></a>
                 </div>
             </div>
         </div>
@@ -41,5 +42,17 @@
             </div>
         </div>
     </div>
+    {% if puede_solicitar %}
+    <div class="alert alert-light border shadow-sm mt-4 d-flex justify-content-between align-items-center">
+        <div>
+            <strong>También puedes pedir un vehículo.</strong>
+            <div class="small text-muted">Un administrador puede actuar como solicitante y compartir el enlace de confirmación.</div>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'lista_reservas' %}" class="btn btn-outline-primary">Mis solicitudes</a>
+            <a href="{% url 'solicitar_reserva' %}" class="btn btn-success">Nueva solicitud</a>
+        </div>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}

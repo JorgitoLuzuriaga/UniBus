@@ -16,7 +16,7 @@ from django_recaptcha.widgets import ReCaptchaV2Checkbox
 
 from .models import (
     CARRERA_A_FACULTAD, CARRERAS_POR_FACULTAD, Conductor, Facultad, Reserva,
-    Vehiculo, Docente, Estudiante, Carrera, InformeViaje
+    Vehiculo, Docente, Estudiante, Carrera, InformeViaje, ModalidadSolicitud,
 )
 from .validaciones import correo_institucional_existe, nombres_desde_correo, validar_cedula
 
@@ -393,28 +393,44 @@ class RecuperarContrasenaForm(UnlSetPasswordForm):
         if not codigo.isdigit():
             raise forms.ValidationError('El código debe tener 6 números.')
         return codigo
-# --- 4. SOLICITUD DE RESERVA (DOCENTE) ---
+# --- 4. SOLICITUD DE TRANSPORTE ---
 class ReservaForm(forms.ModelForm):
-    carrera_filtro = forms.ChoiceField(
-        choices=CARRERAS_UNIFICADAS, 
-        label="Filtrar Carrera", 
+    horas_vigencia = forms.IntegerField(
+        label='Horas de vigencia del enlace',
+        min_value=1,
+        max_value=168,
+        initial=24,
         required=False,
-        widget=forms.Select(attrs={'class': 'form-select', 'onchange': 'filtrarEstudiantes()'})
-    )
-    estudiantes_seleccion = forms.ModelMultipleChoiceField(
-        queryset=Estudiante.objects.all(), 
-        label="Seleccionar Estudiantes", 
-        required=False,
-        widget=forms.CheckboxSelectMultiple(attrs={'class': 'estudiante-checkbox'})
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': 168}),
+        help_text='Solo aplica si eliges el enlace de confirmación. Por defecto, 24 horas.',
     )
 
     class Meta:
         model = Reserva
-        fields = ['motivo', 'aforo', 'fechaInicio', 'fechaFin', 'destino_canton', 'destino_parroquia',
-                  'destino_calle_principal', 'destino_calle_secundaria']
+        fields = [
+            'motivo', 'modalidad', 'aforo', 'solicitante_participa', 'origen',
+            'fechaInicio', 'fechaFin', 'destino_canton', 'destino_parroquia',
+            'destino_calle_principal', 'destino_calle_secundaria',
+        ]
+        labels = {
+            'motivo': 'Actividad o motivo',
+            'modalidad': 'Cómo registrar pasajeros',
+            'aforo': 'Cupo estimado',
+            'solicitante_participa': 'Yo también viajo',
+            'origen': 'Lugar de salida',
+            'fechaInicio': 'Salida',
+            'fechaFin': 'Regreso',
+            'destino_canton': 'Cantón de destino',
+            'destino_parroquia': 'Parroquia',
+            'destino_calle_principal': 'Calle principal',
+            'destino_calle_secundaria': 'Calle secundaria',
+        }
         widgets = {
-            'motivo': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'Ej: Gira académica'}),
-            'aforo': forms.NumberInput(attrs={'class': 'form-control'}),
+            'motivo': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'Ej: Salida de campo'}),
+            'modalidad': forms.RadioSelect(),
+            'aforo': forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
+            'solicitante_participa': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'origen': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: Campus UNL'}),
             'fechaInicio': forms.DateTimeInput(attrs={'class': 'form-control', 'type': 'datetime-local'}),
             'fechaFin': forms.DateTimeInput(attrs={'class': 'form-control', 'type': 'datetime-local'}),
             'destino_canton': forms.TextInput(attrs={'class': 'form-control'}),
@@ -425,14 +441,20 @@ class ReservaForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        inicio = cleaned_data.get("fechaInicio")
-        fin = cleaned_data.get("fechaFin")
+        inicio = cleaned_data.get('fechaInicio')
+        fin = cleaned_data.get('fechaFin')
+        aforo = cleaned_data.get('aforo')
+        modalidad = cleaned_data.get('modalidad')
 
+        if aforo is not None and aforo < 1:
+            self.add_error('aforo', 'Indica al menos un pasajero.')
         if inicio and fin:
             if inicio > fin:
-                raise forms.ValidationError("La fecha de inicio no puede ser posterior a la fecha de fin.")
-            if inicio < timezone.now():
-                raise forms.ValidationError("No puedes crear reservas en el pasado.")
+                self.add_error('fechaFin', 'El regreso no puede ser anterior a la salida.')
+            if inicio < timezone.now() + timezone.timedelta(days=7):
+                self.add_error('fechaInicio', 'La salida debe pedirse con al menos 7 días de anticipación.')
+        if modalidad == ModalidadSolicitud.INVITACION and not cleaned_data.get('horas_vigencia'):
+            cleaned_data['horas_vigencia'] = 24
         return cleaned_data
 
 
@@ -453,6 +475,17 @@ class VehiculoForm(forms.ModelForm):
     class Meta:
         model = Vehiculo
         fields = ['placa', 'modelo', 'tipoVehiculo', 'aforo', 'universidad', 'conductor', 'estado', 'condicion', 'disponibilidad']
+        labels = {
+            'placa': 'Placa',
+            'modelo': 'Modelo',
+            'tipoVehiculo': 'Tipo',
+            'aforo': 'Capacidad de pasajeros',
+            'universidad': 'Sede',
+            'conductor': 'Conductor asignado',
+            'estado': 'Estado operativo',
+            'condicion': 'Condición',
+            'disponibilidad': 'Disponible para nuevas solicitudes',
+        }
         widgets = {
             'placa': forms.TextInput(attrs={'class': 'form-control'}),
             'modelo': forms.TextInput(attrs={'class': 'form-control'}),
@@ -472,6 +505,8 @@ class VehiculoForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        if cleaned_data.get('estado') and cleaned_data.get('estado') != 'ACTIVO':
+            cleaned_data['disponibilidad'] = False
         conductor = cleaned_data.get('conductor')
         tipo_vehiculo = cleaned_data.get('tipoVehiculo')
 

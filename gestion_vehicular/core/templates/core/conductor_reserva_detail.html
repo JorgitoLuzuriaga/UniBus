@@ -55,7 +55,7 @@
                     <ul class="list-group list-group-flush">
                         <li class="list-group-item"><strong>Salida:</strong> {{ reserva.fechaInicio }}</li>
                         <li class="list-group-item"><strong>Retorno Estimado:</strong> {{ reserva.fechaFin }}</li>
-                        <li class="list-group-item"><strong>Docente Encargado:</strong> {{ reserva.solicitante.getNombreCompleto }}</li>
+                        <li class="list-group-item"><strong>Solicitante:</strong> {{ reserva.solicitante.getNombreCompleto }}</li>
                         <li class="list-group-item"><strong>Vehículo:</strong> {{ reserva.vehiculo.placa }} ({{ reserva.vehiculo.modelo }})</li>
                     </ul>
                 </div>
@@ -71,23 +71,30 @@
                     <table class="table table-striped mb-0">
                         <thead class="table-secondary">
                             <tr>
-                                <th>Nombre Estudiante</th>
-                                <th>Carrera</th>
+                                <th>Participante</th>
+                                <th>Correo</th>
                                 <th>Estado</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {% for item in reserva.asistencias.all %}
-                                {% if item.estado == 'CONFIRMADO' %}
+                            {% if reserva.modalidad == 'DIRECTA' %}
                                 <tr>
-                                    <td>{{ item.estudiante.getNombreCompleto }}</td>
-                                    <td>{{ item.estudiante.get_carrera_display }}</td>
-                                    <td><span class="badge bg-success">Confirmado</span></td>
+                                    <td colspan="2">Cantidad indicada por el solicitante</td>
+                                    <td><span class="badge bg-success">{{ reserva.aforo }}</span></td>
                                 </tr>
-                                {% endif %}
-                            {% empty %}
-                                <tr><td colspan="3" class="text-center py-3">No hay pasajeros confirmados aún.</td></tr>
-                            {% endfor %}
+                            {% else %}
+                                {% for item in reserva.participaciones.all %}
+                                    {% if item.estado == 'CONFIRMADO' %}
+                                    <tr>
+                                        <td>{{ item.nombre_visible }}</td>
+                                        <td>{{ item.correo }}</td>
+                                        <td><span class="badge bg-success">Confirmado</span></td>
+                                    </tr>
+                                    {% endif %}
+                                {% empty %}
+                                    <tr><td colspan="3" class="text-center py-3">Nadie ha confirmado todavía.</td></tr>
+                                {% endfor %}
+                            {% endif %}
                         </tbody>
                     </table>
                 </div>

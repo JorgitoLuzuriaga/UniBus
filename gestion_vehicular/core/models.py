@@ -1,6 +1,5 @@
-from django.db import models
-from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
-from django.utils import timezone
+import uuid
+
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.utils import timezone
@@ -134,6 +133,16 @@ class EstadoAsistencia(models.TextChoices):
     RECHAZADO = 'RECHAZADO', 'Rechazado'
 
 
+class ModalidadSolicitud(models.TextChoices):
+    DIRECTA = 'DIRECTA', 'Cantidad directa de pasajeros'
+    INVITACION = 'INVITACION', 'Enlace de confirmación'
+
+
+class EstadoParticipacion(models.TextChoices):
+    CONFIRMADO = 'CONFIRMADO', 'Confirmado'
+    RECHAZADO = 'RECHAZADO', 'Rechazado'
+
+
 # Nuevos Enums para Gestión de Flota
 class EstadoOperativo(models.TextChoices):
     ACTIVO = 'ACTIVO', 'Activo'
@@ -177,9 +186,11 @@ class Cuenta(AbstractBaseUser, PermissionsMixin):
     # Selector de Rol para el Administrador
     class RolesDisponibles(models.TextChoices):
         NINGUNO = 'NINGUNO', 'Pendiente de Asignación'
-        ESTUDIANTE = 'ESTUDIANTE', 'Estudiante'
-        DOCENTE = 'DOCENTE', 'Docente'
+        SOLICITANTE = 'SOLICITANTE', 'Solicitante'
         CONDUCTOR = 'CONDUCTOR', 'Conductor'
+        # Valores antiguos: siguen válidos en cuentas ya guardadas.
+        DOCENTE = 'DOCENTE', 'Solicitante (registro anterior)'
+        ESTUDIANTE = 'ESTUDIANTE', 'Cuenta antigua de participante'
 
     rol_asignado = models.CharField(
         max_length=20, 
@@ -198,18 +209,25 @@ class Cuenta(AbstractBaseUser, PermissionsMixin):
         return True
 
     def get_rol_perfil(self):
-        if not self.activo or self.rol_asignado == self.RolesDisponibles.NINGUNO:
-            return 'Pendiente de Aprobación', None
-        
-        if self.rol_asignado == self.RolesDisponibles.ESTUDIANTE and hasattr(self, 'estudiante_perfil'):
-            return 'Estudiante', self.estudiante_perfil
-        elif self.rol_asignado == self.RolesDisponibles.DOCENTE and hasattr(self, 'docente_perfil'):
-            return 'Docente', self.docente_perfil
-        elif hasattr(self, 'administrador_perfil'):
-            return 'Administrador', self.administrador_perfil
-        elif hasattr(self, 'conductor_perfil'):
+        roles = self.RolesDisponibles
+        if self.rol_asignado in (roles.SOLICITANTE, roles.DOCENTE) and hasattr(self, 'docente_perfil'):
+            return 'Solicitante', self.docente_perfil
+        if hasattr(self, 'administrador_perfil') or self.is_staff or self.is_superuser:
+            return 'Administrador', getattr(self, 'administrador_perfil', None)
+        if self.rol_asignado == roles.CONDUCTOR and hasattr(self, 'conductor_perfil'):
             return 'Conductor', self.conductor_perfil
-        return 'Sin Perfil', None
+        if self.rol_asignado == roles.ESTUDIANTE and hasattr(self, 'estudiante_perfil'):
+            return 'Cuenta antigua', self.estudiante_perfil
+        if not self.activo or self.rol_asignado == roles.NINGUNO:
+            return 'Pendiente de aprobación', None
+        return 'Sin perfil', None
+
+    @property
+    def es_solicitante(self):
+        return self.rol_asignado in (
+            self.RolesDisponibles.SOLICITANTE,
+            self.RolesDisponibles.DOCENTE,
+        ) and hasattr(self, 'docente_perfil')
 
     @property
     def rol_nombre(self):
@@ -251,8 +269,14 @@ class Conductor(Persona):
 
 
 class Docente(Persona):
+    """Perfil permanente de quien pide un vehículo. En pantalla se llama solicitante."""
     facultad = models.CharField(max_length=50, choices=Facultad.choices)
     titulo = models.CharField(max_length=100)
+    cargo = models.CharField(max_length=80, blank=True, default='')
+
+    class Meta:
+        verbose_name = 'Solicitante'
+        verbose_name_plural = 'Solicitantes'
 
 
 class Estudiante(Persona):
@@ -297,9 +321,42 @@ class Reserva(models.Model):
     solicitante = models.ForeignKey(Docente, on_delete=models.CASCADE, related_name='reservas_solicitadas')
     vehiculo = models.ForeignKey(Vehiculo, on_delete=models.SET_NULL, null=True, blank=True, related_name='reservas')
     conductor = models.ForeignKey(Conductor, on_delete=models.SET_NULL, null=True, blank=True, related_name='reservas_asignadas')
+    modalidad = models.CharField(
+        max_length=20,
+        choices=ModalidadSolicitud.choices,
+        default=ModalidadSolicitud.DIRECTA,
+    )
+    origen = models.CharField(max_length=200, blank=True, default='')
+    solicitante_participa = models.BooleanField(default=True)
+    token_invitacion = models.UUIDField(null=True, blank=True, unique=True, editable=False)
+    invitacion_expira = models.DateTimeField(null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        if not self.token_invitacion:
+            self.token_invitacion = uuid.uuid4()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Reserva {self.id} - {self.destino_canton}"
+
+    @property
+    def invitacion_vigente(self):
+        if self.modalidad != ModalidadSolicitud.INVITACION or not self.invitacion_expira:
+            return False
+        if self.estado in (EstadoReserva.ANULADA, EstadoReserva.RECHAZADA, EstadoReserva.FINALIZADA):
+            return False
+        return timezone.now() <= self.invitacion_expira
+
+    def pasajeros_confirmados(self):
+        if self.modalidad == ModalidadSolicitud.DIRECTA:
+            return self.aforo
+        confirmados = self.participaciones.filter(estado=EstadoParticipacion.CONFIRMADO)
+        total = confirmados.count()
+        if self.solicitante_participa:
+            correo = (self.solicitante.cuenta.correo or '').lower()
+            if correo and not confirmados.filter(correo__iexact=correo).exists():
+                total += 1
+        return total
 
 # --- NUEVO MODELO: INFORME DE VIAJE ---
 class InformeViaje(models.Model):
@@ -326,6 +383,34 @@ class Notificacion(models.Model):
 
     def __str__(self):
         return f"Para {self.destinatario}: {self.mensaje}"
+
+
+class Participacion(models.Model):
+    """Respuesta de una persona invitada. No crea una cuenta permanente."""
+    reserva = models.ForeignKey(Reserva, on_delete=models.CASCADE, related_name='participaciones')
+    correo = models.EmailField()
+    nombres = models.CharField(max_length=100, blank=True, default='')
+    apellidos = models.CharField(max_length=100, blank=True, default='')
+    estado = models.CharField(max_length=20, choices=EstadoParticipacion.choices)
+    fecha_registro = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['reserva', 'correo'], name='participacion_unica_por_correo'),
+        ]
+        ordering = ['-fecha_registro']
+
+    def save(self, *args, **kwargs):
+        self.correo = (self.correo or '').strip().lower()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.correo} en reserva {self.reserva_id}'
+
+    @property
+    def nombre_visible(self):
+        completo = f'{self.nombres} {self.apellidos}'.strip()
+        return completo or self.correo
 
 
 class Asistencia(models.Model):
