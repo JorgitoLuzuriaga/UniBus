@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand
@@ -35,6 +36,7 @@ class Command(BaseCommand):
                     'rol_asignado': Cuenta.RolesDisponibles.NINGUNO,
                 },
             )
+            self._clave_desde_entorno(cuenta, 'CLAVE_ADMIN')
             cuenta.nombres = cuenta.nombres or 'Admin'
             cuenta.apellidos = cuenta.apellidos or 'UNL'
             cuenta.cedula = cuenta.cedula or '0100000001'
@@ -73,6 +75,7 @@ class Command(BaseCommand):
                     'tipo_licencia': 'D',
                 },
             )
+            self._clave_desde_entorno(cuenta, 'CLAVE_CONDUCTOR')
             cuenta.nombres = cuenta.nombres or 'Carlos'
             cuenta.apellidos = cuenta.apellidos or 'Prueba'
             cuenta.cedula = cuenta.cedula or '0100000003'
@@ -93,6 +96,13 @@ class Command(BaseCommand):
                     disponibilidad=True,
                 )
         self.stdout.write(f'Conductor listo: {correo}')
+
+    def _clave_desde_entorno(self, cuenta, variable):
+        """Solo usa una contraseña si está en el entorno del servidor, nunca en el código."""
+        clave = os.environ.get(variable, '').strip()
+        if clave:
+            cuenta.set_password(clave)
+            return
 
     def _asegurar_flota_y_viajes(self):
         universidad, _ = Universidad.objects.get_or_create(
