@@ -77,6 +77,28 @@ def enviar_codigo_verificacion(correo, nombre, codigo):
     )
 
 
+def enviar_codigo_conductor(correo, nombre, codigo):
+    nombre = nombre or correo
+    html = render_to_string('registration/codigo_conductor_email.html', {
+        'nombre': nombre,
+        'codigo': codigo,
+        'horas': 24,
+    })
+    _enviar(
+        'Tu cuenta de conductor - Gestión de Transporte UNL',
+        html,
+        [correo],
+        (
+            f'Hola {nombre},\n\n'
+            'El administrador creó tu cuenta de conductor.\n'
+            'Entra al sitio escribiéndolo en el navegador. No abras enlaces.\n'
+            'En la pantalla de ingreso elige «Tengo un código para elegir mi contraseña».\n\n'
+            f'Tu código es: {codigo}\n\n'
+            'Vence en 24 horas.\n'
+        ),
+    )
+
+
 def enviar_codigo_participacion(correo, codigo, actividad):
     html = render_to_string('registration/codigo_participacion_email.html', {
         'codigo': codigo,

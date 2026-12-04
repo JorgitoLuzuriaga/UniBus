@@ -423,6 +423,17 @@ class Asistencia(models.Model):
         unique_together = ('reserva', 'estudiante')
 
 
+class CodigoActivacion(models.Model):
+    """Código para que un conductor elegido por el administrador cree su contraseña."""
+    cuenta = models.OneToOneField(Cuenta, on_delete=models.CASCADE, related_name='codigo_activacion')
+    codigo_hash = models.CharField(max_length=128)
+    expira = models.DateTimeField()
+    intentos = models.PositiveSmallIntegerField(default=0)
+
+    def __str__(self):
+        return f'Código de {self.cuenta.correo}'
+
+
 class IntentoRegistro(models.Model):
     ip = models.CharField(max_length=45)
     correo = models.EmailField(blank=True)

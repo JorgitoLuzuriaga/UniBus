@@ -57,6 +57,8 @@ urlpatterns = [
 
     # ADMIN - USUARIOS
     path('gestion/usuarios/', views.AdminUsuariosListView.as_view(), name='admin_usuarios'),
+    path('gestion/usuarios/conductor/', views.crear_conductor, name='crear_conductor'),
+    path('activar-cuenta/', views.activar_cuenta_con_codigo, name='activar_cuenta_codigo'),
 
     path('reset_password/', views.solicitar_recuperacion, name='password_reset'),
     path('reset_password/codigo/', views.recuperar_con_codigo, name='recuperar_con_codigo'),

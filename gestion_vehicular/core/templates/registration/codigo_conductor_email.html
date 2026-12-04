@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333333; line-height: 1.6; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; }
+        .codigo { font-size: 32px; letter-spacing: 8px; font-weight: bold; color: #198754; text-align: center; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2 style="color: #198754; margin-top: 0;">Gestión de Transporte UNL</h2>
+        <p>Hola {{ nombre }},</p>
+        <p>El administrador creó tu cuenta de conductor. Entra al sitio escribiéndolo en el navegador. No abras enlaces de este mensaje.</p>
+        <p>En la pantalla de ingreso elige «Tengo un código para elegir mi contraseña» y escribe este código:</p>
+        <p class="codigo">{{ codigo }}</p>
+        <p>El código vence en {{ horas }} horas.</p>
+    </div>
+</body>
+</html>

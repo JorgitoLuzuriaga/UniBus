@@ -29,15 +29,16 @@ from datetime import timedelta
 from .models import (
     Reserva, Vehiculo, EstadoReserva, Conductor, Cuenta, EstadoOperativo,
     Notificacion, InformeViaje, IntentoRegistro, Docente, Facultad,
-    ModalidadSolicitud, Participacion, EstadoParticipacion,
+    ModalidadSolicitud, Participacion, EstadoParticipacion, Conductor, CodigoActivacion,
 )
 from .forms import (
     ReservaForm, VehiculoForm, GestionReservaForm, UnlAuthenticationForm, PerfilUsuarioForm,
     RegistroUnlForm, InformeViajeForm, CodigoRegistroForm, UnlPasswordResetForm, RecuperarContrasenaForm,
+    CrearConductorForm, ActivarCuentaForm,
 )
 from .correos import (
     enviar_codigo_verificacion, enviar_codigo_recuperacion, notificar_registro_a_admins,
-    enviar_codigo_participacion,
+    enviar_codigo_participacion, enviar_codigo_conductor,
 )
 
 User = get_user_model()
@@ -806,6 +807,78 @@ class EliminarVehiculoView(SoloAdminMixin, DeleteView):
     def delete(self, request, *args, **kwargs):
         messages.success(self.request, "Vehículo eliminado.")
         return super().delete(request, *args, **kwargs)
+
+
+@login_required
+def crear_conductor(request):
+    if not (request.user.is_staff or request.user.is_superuser or hasattr(request.user, 'administrador_perfil')):
+        messages.error(request, 'Solo el administrador puede crear conductores.')
+        return redirect('dashboard_redirect')
+    form = CrearConductorForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        datos = form.cleaned_data
+        codigo = _nuevo_codigo()
+        try:
+            with transaction.atomic():
+                cuenta = User.objects.create(
+                    correo=datos['correo'],
+                    nombres=datos['nombres'],
+                    apellidos=datos['apellidos'],
+                    cedula=datos['cedula'],
+                    tipo_licencia=datos['tipo_licencia'],
+                    rol_asignado=User.RolesDisponibles.CONDUCTOR,
+                    activo=True,
+                    correo_verificado=True,
+                )
+                cuenta.set_unusable_password()
+                cuenta.save(update_fields=['password'])
+                Conductor.objects.create(
+                    cuenta=cuenta,
+                    nombres=datos['nombres'],
+                    apellidos=datos['apellidos'],
+                    cedula=datos['cedula'],
+                    tipoLicencia=datos['tipo_licencia'],
+                    disponibilidad=True,
+                )
+                CodigoActivacion.objects.update_or_create(
+                    cuenta=cuenta,
+                    defaults={
+                        'codigo_hash': make_password(codigo),
+                        'expira': timezone.now() + timedelta(hours=24),
+                        'intentos': 0,
+                    },
+                )
+                enviar_codigo_conductor(cuenta.correo, cuenta.nombres, codigo)
+        except Exception as exc:
+            logger.exception('No se pudo crear el conductor %s', datos['correo'])
+            messages.error(request, _mensaje_fallo_correo(exc))
+        else:
+            messages.success(request, f'Se creó la cuenta y se envió el código a {datos["correo"]}.')
+            return redirect('admin_usuarios')
+    return render(request, 'core/crear_conductor.html', {'form': form})
+
+
+def activar_cuenta_con_codigo(request):
+    form = ActivarCuentaForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        correo = (form.cleaned_data.get('correo') or '').strip().lower()
+        cuenta = User.objects.filter(correo__iexact=correo).first()
+        codigo = CodigoActivacion.objects.filter(cuenta=cuenta).first() if cuenta else None
+        if codigo is None or timezone.now() > codigo.expira:
+            form.add_error('codigo', 'Ese código no está vigente. Pide al administrador que lo envíe de nuevo.')
+        elif codigo.intentos >= MAX_INTENTOS_CODIGO:
+            form.add_error('codigo', 'Se agotaron los intentos. Pide un código nuevo.')
+        elif not check_password(form.cleaned_data['codigo'], codigo.codigo_hash):
+            codigo.intentos += 1
+            codigo.save(update_fields=['intentos'])
+            form.add_error('codigo', 'El código no coincide.')
+        else:
+            form.user = cuenta
+            form.save()
+            codigo.delete()
+            messages.success(request, 'Contraseña lista. Ya puedes iniciar sesión.')
+            return redirect('login')
+    return render(request, 'registration/activar_cuenta_codigo.html', {'form': form})
 
 
 class AdminUsuariosListView(SoloAdminMixin, ListView):

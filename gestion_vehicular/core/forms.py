@@ -549,6 +549,71 @@ class GestionReservaForm(forms.ModelForm):
         return cleaned_data
 
 
+class CrearConductorForm(forms.Form):
+    correo = forms.EmailField(
+        label='Correo institucional',
+        widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'nombre.apellido@unl.edu.ec'}),
+    )
+    nombres = forms.CharField(max_length=100, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    apellidos = forms.CharField(max_length=100, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    cedula = forms.CharField(label='Cédula', max_length=10, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    tipo_licencia = forms.ChoiceField(
+        label='Tipo de licencia',
+        choices=[('C', 'Tipo C'), ('D', 'Tipo D'), ('E', 'Tipo E')],
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+
+    def clean_correo(self):
+        correo = (self.cleaned_data.get('correo') or '').strip().lower()
+        if not correo.endswith('@unl.edu.ec'):
+            raise forms.ValidationError('Usa un correo institucional @unl.edu.ec.')
+        if User.objects.filter(correo__iexact=correo).exists():
+            raise forms.ValidationError('Ya existe una cuenta con ese correo.')
+        existe = correo_institucional_existe(correo)
+        if existe is False:
+            raise forms.ValidationError('Esa cuenta no existe en el correo de la UNL.')
+        return correo
+
+    def clean_cedula(self):
+        from .models import Administrador, Conductor, Docente, Estudiante
+        cedula = (self.cleaned_data.get('cedula') or '').strip()
+        error = validar_cedula(cedula)
+        if error:
+            raise forms.ValidationError(error)
+        if (
+            User.objects.filter(cedula=cedula).exists()
+            or Conductor.objects.filter(cedula=cedula).exists()
+            or Docente.objects.filter(cedula=cedula).exists()
+            or Estudiante.objects.filter(cedula=cedula).exists()
+            or Administrador.objects.filter(cedula=cedula).exists()
+        ):
+            raise forms.ValidationError('Esta cédula ya está registrada.')
+        return cedula
+
+
+class ActivarCuentaForm(UnlSetPasswordForm):
+    field_order = ['correo', 'codigo', 'new_password1', 'new_password2']
+    correo = forms.EmailField(
+        label='Correo institucional',
+        widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'nombre.apellido@unl.edu.ec'}),
+    )
+    codigo = forms.CharField(
+        label='Código del correo',
+        min_length=6,
+        max_length=6,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control form-control-lg text-center fw-bold',
+            'inputmode': 'numeric',
+            'autocomplete': 'one-time-code',
+            'placeholder': '000000',
+            'maxlength': '6',
+        }),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(None, *args, **kwargs)
+
+
 # --- 8. INFORME DE VIAJE (CONDUCTOR) ---
 class InformeViajeForm(forms.ModelForm):
     class Meta:
